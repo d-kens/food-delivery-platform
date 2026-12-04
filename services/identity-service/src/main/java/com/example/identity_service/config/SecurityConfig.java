@@ -9,25 +9,17 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authorization.AuthorizationDecision;
-import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
-
-import java.util.ArrayList;
-import java.util.Collection;
 
 /*
  * Three filter chains. Spring sends each request to the first chain (lowest @Order) whose securityMatcher fits it.
@@ -49,7 +41,6 @@ public class SecurityConfig {
             PATHS.matcher(HttpMethod.POST, "/auth/forgot-password"),
             PATHS.matcher(HttpMethod.POST, "/auth/reset-password"),
             PATHS.matcher(HttpMethod.POST, "/auth/verify-email"),
-            PATHS.matcher(HttpMethod.POST, "/auth/service-token"),
             PATHS.matcher(HttpMethod.POST, "/users/me/delete/confirm"),
             PATHS.matcher(HttpMethod.POST, "/users/me/email/confirm"),
             PATHS.matcher(HttpMethod.GET, "/.well-known/jwks.json")
@@ -114,11 +105,11 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/users/me").access(USER_TOKEN)
+                        .requestMatchers(HttpMethod.GET, "/users/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/users", "/users/{id}").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/users/{id}/status").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/users/{id}/roles").hasRole("ADMIN")
-                        .anyRequest().access(USER_TOKEN)
+                        .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth -> oauth
                         .authenticationEntryPoint((request, response, exception) -> {
@@ -130,10 +121,6 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private static final AuthorizationManager<RequestAuthorizationContext> USER_TOKEN = (authentication, context) ->
-            new AuthorizationDecision(authentication.get() instanceof JwtAuthenticationToken token
-                    && token.getToken().hasClaim("roles"));
-
     /*
      * Turns the JWT "roles" claim (e.g. ["ADMIN"]) into Spring authorities (ROLE_ADMIN) so hasRole("ADMIN") works.
      * Needed because by default Spring only reads the "scope"/"scp" claim and prefixes it with SCOPE_,
@@ -141,20 +128,12 @@ public class SecurityConfig {
      */
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtGrantedAuthoritiesConverter rolesConverter = new JwtGrantedAuthoritiesConverter();
-        rolesConverter.setAuthoritiesClaimName("roles");
-        rolesConverter.setAuthorityPrefix("ROLE_");
-
-        JwtGrantedAuthoritiesConverter scopeConverter = new JwtGrantedAuthoritiesConverter();
-        scopeConverter.setAuthoritiesClaimName("scope");
-        scopeConverter.setAuthorityPrefix("SCOPE_");
+        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        authoritiesConverter.setAuthoritiesClaimName("roles");
+        authoritiesConverter.setAuthorityPrefix("ROLE_");
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            Collection<GrantedAuthority> authorities = new ArrayList<>(rolesConverter.convert(jwt));
-            authorities.addAll(scopeConverter.convert(jwt));
-            return authorities;
-        });
+        converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
         return converter;
     }
 
