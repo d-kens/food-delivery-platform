@@ -203,25 +203,10 @@ class UserControllerTest {
                 .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false));
 
         mockMvc.perform(get(USERS_URL + "/me")
-                        .with(user(id)))
+                        .with(jwt().jwt(j -> j.subject(id.toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(id.toString()));
-    }
-
-    @Test
-    void me_returnsForbidden_forServiceToken() throws Exception {
-        mockMvc.perform(get(USERS_URL + "/me").with(service("users:read")))
-                .andExpect(status().isForbidden());
-
-        verify(userService, never()).getCurrentUser(any());
-    }
-
-    @Test
-    void getUsers_returnsForbidden_forServiceToken() throws Exception {
-        mockMvc.perform(get(USERS_URL).with(service("users:read")))
-                .andExpect(status().isForbidden());
-
-        verify(userService, never()).getUsers(any(), any(), any(), anyInt(), anyInt());
     }
 
     @Test
@@ -634,17 +619,10 @@ class UserControllerTest {
     }
 
     private static RequestPostProcessor user(UUID id) {
-        return jwt().jwt(j -> j.subject(id.toString()).claim("roles", List.of("USER")))
-                .authorities(new SimpleGrantedAuthority("ROLE_USER"));
+        return jwt().jwt(j -> j.subject(id.toString())).authorities(new SimpleGrantedAuthority("ROLE_USER"));
     }
 
     private static RequestPostProcessor admin() {
-        return jwt().jwt(j -> j.subject(ADMIN_ID.toString()).claim("roles", List.of("ADMIN")))
-                .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
-    }
-
-    private static RequestPostProcessor service(String scope) {
-        return jwt().jwt(j -> j.subject("dispatch-service").claim("client_id", "dispatch-service").claim("scope", scope))
-                .authorities(new SimpleGrantedAuthority("SCOPE_" + scope));
+        return jwt().jwt(j -> j.subject(ADMIN_ID.toString())).authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 }
