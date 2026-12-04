@@ -34,8 +34,9 @@ class AccountActionTokenServiceTest {
     private final TokenGenerator tokenGenerator = mock(TokenGenerator.class);
 
     private final AccountActionTokenService service = new AccountActionTokenService(tokenRepository, tokenGenerator,
-            new AccountActionProperties(Duration.ofMinutes(30), Duration.ofMinutes(1),
-                    "http://localhost:4200/account/delete/confirm", "http://localhost:4200/account/email/confirm"));
+            new AccountActionProperties(Duration.ofMinutes(30), Duration.ofHours(24), Duration.ofMinutes(1),
+                    "http://localhost:4200/account/delete/confirm", "http://localhost:4200/account/email/confirm",
+                    "http://localhost:4200/verify-email"));
 
     private User user;
 
@@ -62,6 +63,17 @@ class AccountActionTokenServiceTest {
         assertThat(saved.getNewEmail()).isNull();
         assertThat(saved.getExpiresAt()).isBetween(
                 Instant.now().plus(Duration.ofMinutes(29)), Instant.now().plus(Duration.ofMinutes(31)));
+    }
+
+    @Test
+    void create_usesLongerExpiry_forEmailVerification() {
+        service.create(user, AccountActionPurpose.VERIFY_EMAIL, "jane.doe@gmail.com");
+
+        var captor = ArgumentCaptor.forClass(AccountActionToken.class);
+        verify(tokenRepository).save(captor.capture());
+        assertThat(captor.getValue().getNewEmail()).isEqualTo("jane.doe@gmail.com");
+        assertThat(captor.getValue().getExpiresAt()).isBetween(
+                Instant.now().plus(Duration.ofHours(23)), Instant.now().plus(Duration.ofHours(25)));
     }
 
     @Test

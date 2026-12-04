@@ -37,7 +37,7 @@ public class AccountActionTokenService {
                 .purpose(purpose)
                 .tokenHash(tokenGenerator.hash(rawToken))
                 .newEmail(newEmail)
-                .expiresAt(now.plus(properties.ttl()))
+                .expiresAt(now.plus(properties.ttlFor(purpose)))
                 .build());
 
         return Optional.of(rawToken);

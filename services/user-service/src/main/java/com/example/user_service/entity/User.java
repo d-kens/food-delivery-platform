@@ -76,4 +76,10 @@ public class User {
 
     private Instant deletedAt;
 
+    private Instant emailVerifiedAt;
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
+    }
+
 }

@@ -46,6 +46,14 @@ class UserMapperTest {
     }
 
     @Test
+    void toUserResponse_mapsEmailVerified() {
+        var user = user();
+        user.setEmailVerifiedAt(Instant.now());
+
+        assertThat(userMapper.toUserResponse(user).emailVerified()).isTrue();
+    }
+
+    @Test
     void toUserEntity_defaultsStatusToActive() {
         var user = userMapper.toUserEntity(registrationRequest());
         assertThat(user.getStatus()).isEqualTo(UserStatus.ACTIVE);
@@ -55,7 +63,7 @@ class UserMapperTest {
     void toUserResponse_mapsUserFields() {
         var response = userMapper.toUserResponse(user());
         assertThat(response).isEqualTo(new UserResponseDto(
-                ID.toString(), FIRST_NAME, LAST_NAME, EMAIL, List.of("RIDER", "USER"), "+254707127309", UserStatus.ACTIVE));
+                ID.toString(), FIRST_NAME, LAST_NAME, EMAIL, List.of("RIDER", "USER"), "+254707127309", UserStatus.ACTIVE, false));
     }
 
     private RegistrationRequestDto registrationRequest() {

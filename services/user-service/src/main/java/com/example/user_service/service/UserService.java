@@ -55,6 +55,7 @@ public class UserService {
     private final UserExternalIdentityRepository userExternalIdentityRepository;
     private final AccountActionTokenService accountActionTokenService;
     private final AccountActionProperties accountActionProperties;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional(readOnly = true)
     public UserResponseDto getCurrentUser(final UUID userId) {
@@ -195,7 +196,14 @@ public class UserService {
         }
 
         user.setEmail(token.getNewEmail());
+        user.setEmailVerifiedAt(null);
         outboxService.saveUserEvent(UserEvent.updated(user));
+        emailVerificationService.sendVerification(user);
+    }
+
+    @Transactional
+    public void requestEmailVerification(final UUID userId) {
+        emailVerificationService.sendVerification(findActiveUser(userId));
     }
 
     @Transactional
