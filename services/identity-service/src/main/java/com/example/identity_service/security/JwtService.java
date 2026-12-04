@@ -11,7 +11,9 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -31,11 +33,29 @@ public class JwtService {
                 .claim("email_verified", user.isEmailVerified())
                 .build();
 
+        return encode(claims);
+    }
+
+    public String generateServiceToken(String clientId, Set<String> scopes, Duration ttl) {
+        Instant now = Instant.now();
+
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(jwtProperties.issuer())
+                .subject(clientId)
+                .issuedAt(now)
+                .expiresAt(now.plus(ttl))
+                .claim("client_id", clientId)
+                .claim("scope", String.join(" ", scopes))
+                .build();
+
+        return encode(claims);
+    }
+
+    private String encode(JwtClaimsSet claims) {
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256)
                 .keyId(jwtProperties.keyId())
                 .build();
 
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
     }
-
 }

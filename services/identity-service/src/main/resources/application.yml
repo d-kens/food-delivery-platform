@@ -63,6 +63,10 @@ security:
     email-confirm-url: ${ACCOUNT_EMAIL_CONFIRM_URL:http://localhost:4200/account/email/confirm}
     verify-email-url: ${VERIFY_EMAIL_URL:http://localhost:4200/verify-email}
 
+  service-clients:
+    token-ttl: ${SERVICE_TOKEN_TTL:5m}
+    clients: {}
+
   google:
     success-url: ${GOOGLE_SUCCESS_URL:http://localhost:4200/}
     failure-url: ${GOOGLE_FAILURE_URL:http://localhost:4200/login?error=google}
