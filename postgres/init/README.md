@@ -4,7 +4,7 @@
 
 ## Add a database for a new service
 
-1. Copy `01-user-service.sql` to `02-<service>.sql` and change the names.
+1. Copy `01-identity-service.sql` to `02-<service>.sql` and change the names.
 2. In `docker-compose.yml`, give the service `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and:
    ```yaml
    depends_on:

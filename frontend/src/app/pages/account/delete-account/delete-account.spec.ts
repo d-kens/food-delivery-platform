@@ -63,7 +63,7 @@ describe('DeleteAccount', () => {
     await fixture.whenStable();
 
     expect(compiled.querySelector('form')).toBeNull();
-    http.expectNone('/api/user-service/users/me');
+    http.expectNone('/api/identity-service/users/me');
   });
 
   it('should require the confirmation box', async () => {
@@ -71,7 +71,7 @@ describe('DeleteAccount', () => {
     await submit();
 
     expect(compiled.querySelector('#confirm-message')!.textContent).toContain('Tick the box');
-    http.expectNone('/api/user-service/users/me');
+    http.expectNone('/api/identity-service/users/me');
   });
 
   it('should request a confirmation email and keep the user logged in', async () => {
@@ -79,7 +79,7 @@ describe('DeleteAccount', () => {
     await tickConfirm();
     await submit();
 
-    const request = http.expectOne('/api/user-service/users/me');
+    const request = http.expectOne('/api/identity-service/users/me');
     expect(request.request.method).toBe('DELETE');
     expect(request.request.body).toBeNull();
     request.flush(null, { status: 202, statusText: 'Accepted' });
@@ -100,7 +100,7 @@ describe('DeleteAccount', () => {
     await submit();
 
     http
-      .expectOne('/api/user-service/users/me')
+      .expectOne('/api/identity-service/users/me')
       .flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 

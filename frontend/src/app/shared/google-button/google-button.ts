@@ -38,7 +38,7 @@ export class GoogleButton {
   private readonly googleReturn = inject(GoogleReturn);
 
   readonly label = input('Continue with Google');
-  protected readonly url = `${environment.apiUrl}/user-service/oauth2/authorization/google`;
+  protected readonly url = `${environment.apiUrl}/identity-service/oauth2/authorization/google`;
 
   protected rememberNext(): void {
     this.googleReturn.remember(this.route.snapshot.queryParamMap.get('next'));

@@ -66,7 +66,7 @@ describe('ChangeEmail', () => {
     await submit();
 
     expect(compiled.querySelector('#newEmail-message')!.textContent).toContain(expected);
-    http.expectNone('/api/user-service/users/me/email');
+    http.expectNone('/api/identity-service/users/me/email');
   });
 
   it('should request the change and tell the user to check their current inbox', async () => {
@@ -74,7 +74,7 @@ describe('ChangeEmail', () => {
     await type(' janet@gmail.com ');
     await submit();
 
-    const request = http.expectOne('/api/user-service/users/me/email');
+    const request = http.expectOne('/api/identity-service/users/me/email');
     expect(request.request.body).toEqual({ newEmail: 'janet@gmail.com' });
     request.flush(null, { status: 202, statusText: 'Accepted' });
     await fixture.whenStable();
@@ -95,7 +95,7 @@ describe('ChangeEmail', () => {
     await submit();
 
     http
-      .expectOne('/api/user-service/users/me/email')
+      .expectOne('/api/identity-service/users/me/email')
       .flush(
         { title: 'Email already exists', detail: 'An account with this email already exists' },
         { status: 409, statusText: 'Conflict' },

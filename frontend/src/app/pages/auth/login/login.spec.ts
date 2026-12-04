@@ -167,7 +167,7 @@ describe('Login', () => {
   it('should link to the Google sign-in endpoint', () => {
     const link = compiled.querySelector<HTMLAnchorElement>('app-google-button a')!;
 
-    expect(link.getAttribute('href')).toBe('/api/user-service/oauth2/authorization/google');
+    expect(link.getAttribute('href')).toBe('/api/identity-service/oauth2/authorization/google');
   });
 
   it('should remember ?next when leaving for Google', () => {

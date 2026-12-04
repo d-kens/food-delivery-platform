@@ -45,7 +45,7 @@ describe('ConfirmAccountDeletion', () => {
 
     expect(TestBed.inject(Location).path()).toBe('/account/delete/confirm');
     expect(page().textContent).toContain('Delete your account?');
-    http.expectNone('/api/user-service/users/me/delete/confirm');
+    http.expectNone('/api/identity-service/users/me/delete/confirm');
   });
 
   it('should delete the account, end the session and go to login with a notice', async () => {
@@ -55,7 +55,7 @@ describe('ConfirmAccountDeletion', () => {
 
     await clickDelete();
 
-    const request = http.expectOne('/api/user-service/users/me/delete/confirm');
+    const request = http.expectOne('/api/identity-service/users/me/delete/confirm');
     expect(request.request.body).toEqual({ token: 'raw-token' });
     request.flush(null, { status: 204, statusText: 'No Content' });
     await harness.fixture.whenStable();
@@ -69,7 +69,7 @@ describe('ConfirmAccountDeletion', () => {
     await clickDelete();
 
     http
-      .expectOne('/api/user-service/users/me/delete/confirm')
+      .expectOne('/api/identity-service/users/me/delete/confirm')
       .flush(
         { title: 'Invalid link', detail: 'This link is invalid or has expired' },
         { status: 400, statusText: 'Bad Request' },
