@@ -1,6 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, ReplaySubject, catchError, finalize, map, of, shareReplay, take } from 'rxjs';
+import {
+  Observable,
+  ReplaySubject,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  take,
+} from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LoginRequest, RegisterRequest, UserResponse } from './auth.models';
 
@@ -38,6 +48,15 @@ export class AuthService {
     return this.http
       .post<unknown>(`${this.authUrl}/reset-password`, { token, newPassword })
       .pipe(map(() => undefined));
+  }
+
+  verifyEmail(token: string): Observable<void> {
+    return this.http.post<unknown>(`${this.authUrl}/verify-email`, { token }).pipe(
+      switchMap(() =>
+        this.isLoggedIn() ? this.refresh().pipe(catchError(() => this.restoreSession())) : of(null),
+      ),
+      map(() => undefined),
+    );
   }
 
   logout(): Observable<void> {

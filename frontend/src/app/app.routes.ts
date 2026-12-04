@@ -74,6 +74,12 @@ export const routes: Routes = [
           import('./pages/auth/reset-password/reset-password').then((m) => m.ResetPassword),
       },
       {
+        path: 'verify-email',
+        title: 'Verify email | Keroma',
+        loadComponent: () =>
+          import('./pages/auth/verify-email/verify-email').then((m) => m.VerifyEmail),
+      },
+      {
         path: 'account/delete/confirm',
         title: 'Delete account | Keroma',
         loadComponent: () =>

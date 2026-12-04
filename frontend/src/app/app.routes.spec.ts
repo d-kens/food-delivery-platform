@@ -19,7 +19,7 @@ describe('routes', () => {
     return route.routeConfig?.path;
   };
 
-  it.each(['account/delete/confirm', 'account/email/confirm'])(
+  it.each(['account/delete/confirm', 'account/email/confirm', 'verify-email'])(
     'should open /%s without logging in',
     async (path) => {
       await TestBed.inject(Router).navigateByUrl(`/${path}?token=raw-token`);

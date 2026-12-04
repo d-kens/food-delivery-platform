@@ -14,6 +14,7 @@ const USER: UserResponse = {
   roles: ['USER'],
   phoneNumber: null,
   status: 'ACTIVE',
+  emailVerified: true,
 };
 
 const UNAUTHORIZED = { status: 401, statusText: 'Unauthorized' };
@@ -162,6 +163,32 @@ describe('AuthService', () => {
 
       await expect(orders).rejects.toBeTruthy();
       expect(auth.isLoggedIn()).toBe(false);
+    });
+  });
+
+  describe('verifying the email', () => {
+    const isVerify = (r: { url: string }) => r.url.endsWith('/auth/verify-email');
+
+    it('should send the token without refreshing when logged out', async () => {
+      const result = firstValueFrom(auth.verifyEmail('raw-token'));
+
+      const request = http.expectOne(isVerify);
+      expect(request.request.body).toEqual({ token: 'raw-token' });
+      request.flush(null, { status: 204, statusText: 'No Content' });
+
+      await result;
+      http.expectNone(isRefresh);
+    });
+
+    it('should refresh the session when logged in so the user is marked verified', async () => {
+      auth.updateSessionUser({ ...USER, emailVerified: false });
+      const result = firstValueFrom(auth.verifyEmail('raw-token'));
+
+      http.expectOne(isVerify).flush(null, { status: 204, statusText: 'No Content' });
+      http.expectOne(isRefresh).flush({ ...USER, emailVerified: true });
+
+      await result;
+      expect(auth.user()?.emailVerified).toBe(true);
     });
   });
 

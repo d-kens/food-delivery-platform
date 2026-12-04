@@ -142,4 +142,11 @@ describe('UsersService', () => {
     expect(roles.request.method).toBe('PUT');
     expect(roles.request.body).toEqual({ roles: ['USER', 'ADMIN'] });
   });
+
+  it('should ask for a new verification link', () => {
+    users.requestEmailVerification().subscribe();
+
+    const request = http.expectOne('/api/user-service/users/me/email/verification');
+    expect(request.request.method).toBe('POST');
+  });
 });
