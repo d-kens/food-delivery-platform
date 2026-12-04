@@ -93,7 +93,7 @@ class UserControllerTest {
 
     @Test
     void getUsers_returnsPage_forAdmin() throws Exception {
-        var user = new UserResponseDto("id-1", "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE);
+        var user = new UserResponseDto("id-1", "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false);
         when(userService.getUsers(UserStatus.SUSPENDED, Role.RIDER, "jane", 1, 10))
                 .thenReturn(new PageResponseDto<>(List.of(user), 1, 10, 11, 2));
 
@@ -163,7 +163,7 @@ class UserControllerTest {
     void getUserById_returnsUser_forAdmin() throws Exception {
         var id = UUID.randomUUID();
         when(userService.getUserById(id))
-                .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE));
+                .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false));
 
         mockMvc.perform(get(USERS_URL + "/" + id).with(admin()))
                 .andExpect(status().isOk())
@@ -200,7 +200,7 @@ class UserControllerTest {
     void me_isAllowed_forNonAdmin() throws Exception {
         var id = UUID.randomUUID();
         when(userService.getCurrentUser(id))
-                .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE));
+                .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false));
 
         mockMvc.perform(get(USERS_URL + "/me")
                         .with(jwt().jwt(j -> j.subject(id.toString()))
@@ -273,7 +273,7 @@ class UserControllerTest {
         var id = UUID.randomUUID();
         var request = new UpdateUserRequestDto("Janet", null, "+254707127309");
         when(userService.updateCurrentUser(id, request))
-                .thenReturn(new UserResponseDto(id.toString(), "Janet", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE));
+                .thenReturn(new UserResponseDto(id.toString(), "Janet", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false));
 
         mockMvc.perform(patch(USERS_URL + "/me")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -307,6 +307,24 @@ class UserControllerTest {
                 .andExpect(status().isAccepted());
 
         verify(userService).requestEmailChange(id, "janet@gmail.com");
+    }
+
+    @Test
+    void requestEmailVerification_returnsAccepted() throws Exception {
+        var id = UUID.randomUUID();
+
+        mockMvc.perform(post(USERS_URL + "/me/email/verification").with(user(id)))
+                .andExpect(status().isAccepted());
+
+        verify(userService).requestEmailVerification(id);
+    }
+
+    @Test
+    void requestEmailVerification_returnsUnauthorized_withoutToken() throws Exception {
+        mockMvc.perform(post(USERS_URL + "/me/email/verification"))
+                .andExpect(status().isUnauthorized());
+
+        verify(userService, never()).requestEmailVerification(any());
     }
 
     @Test
@@ -389,7 +407,7 @@ class UserControllerTest {
     void updateRoles_returnsUpdatedUser_forAdmin() throws Exception {
         var id = UUID.randomUUID();
         when(userService.updateUserRoles(ADMIN_ID, id, Set.of(Role.USER, Role.ADMIN)))
-                .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("ADMIN", "USER"), null, UserStatus.ACTIVE));
+                .thenReturn(new UserResponseDto(id.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("ADMIN", "USER"), null, UserStatus.ACTIVE, false));
 
         mockMvc.perform(put(USERS_URL + "/" + id + "/roles")
                         .contentType(MediaType.APPLICATION_JSON)

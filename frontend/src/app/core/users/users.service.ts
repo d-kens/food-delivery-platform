@@ -38,6 +38,10 @@ export class UsersService {
     );
   }
 
+  requestEmailVerification(): Observable<void> {
+    return this.http.post<void>(`${this.usersUrl}/me/email/verification`, null);
+  }
+
   requestAccountDeletion(): Observable<void> {
     return this.http.delete<void>(`${this.usersUrl}/me`);
   }

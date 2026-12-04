@@ -11,7 +11,7 @@ It consumes two topics:
 - `user-events`: keeps Novu subscribers in sync with users (subscriber ID = user ID).
 - `notifications`: triggers the Novu workflow for each notification `type`.
 
-Invalid messages, and messages that still fail after retries, go to `<topic>.DLT`.
+Invalid messages and requests Novu rejects (4xx except 408 and 429) go straight to `<topic>.DLT`. Other failures are retried 4 times first.
 
 ## User events
 
@@ -50,7 +50,7 @@ Topic `notifications`, key: recipient ID.
 }
 ```
 
-`eventId`, `type` and `recipientId` are required. `payload` is passed to the Novu workflow.
+`eventId`, `type` and `recipientId` are required. `payload` is passed to the Novu workflow. Optional `email` sends to that address and updates the subscriber's email first.
 
 | Type | Sent when |
 |---|---|
@@ -58,6 +58,7 @@ Topic `notifications`, key: recipient ID.
 | `RESET_PASSWORD` | A user asks to reset a forgotten password; `payload` has `resetUrl` and `expiresInMinutes` |
 | `CONFIRM_ACCOUNT_DELETION` | A user asks to delete their account; `payload` has `confirmUrl` and `expiresInMinutes` |
 | `CONFIRM_EMAIL_CHANGE` | A user asks to change their email; sent to the current address, `payload` has `newEmail`, `confirmUrl` and `expiresInMinutes` |
+| `VERIFY_EMAIL` | A user registers, changes email or asks for a new link; has `email`, `payload` has `verifyUrl` and `expiresInHours` |
 
 ## Configuration
 

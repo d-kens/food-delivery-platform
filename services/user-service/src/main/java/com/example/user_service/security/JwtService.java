@@ -28,6 +28,7 @@ public class JwtService {
                 .issuedAt(now)
                 .expiresAt(now.plus(jwtProperties.expiration()))
                 .claim("roles", Role.sortedNames(user.getRoles()))
+                .claim("email_verified", user.isEmailVerified())
                 .build();
 
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256)

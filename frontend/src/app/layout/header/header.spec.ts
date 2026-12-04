@@ -163,6 +163,7 @@ describe('Header mobile menu', () => {
           roles: ['ADMIN', 'USER'],
           phoneNumber: null,
           status: 'ACTIVE',
+          emailVerified: true,
         });
       await fixture.whenStable();
     });

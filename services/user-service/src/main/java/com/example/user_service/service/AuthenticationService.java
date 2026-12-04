@@ -24,6 +24,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.EnumSet;
 
 @Service
@@ -36,6 +37,7 @@ public class AuthenticationService {
     private final RefreshTokenService refreshTokenService;
     private final OutboxService outboxService;
     private final UserExternalIdentityRepository userExternalIdentityRepository;
+    private final EmailVerificationService emailVerificationService;
 
     @Transactional
     public UserResponseDto register(final RegistrationRequestDto request) {
@@ -53,6 +55,7 @@ public class AuthenticationService {
 
         userRepository.save(user);
         outboxService.saveUserEvent(UserEvent.created(user));
+        emailVerificationService.sendVerification(user);
 
         return userMapper.toUserResponse(user);
     }
@@ -103,8 +106,12 @@ public class AuthenticationService {
             throw new InvalidCredentialException();
         }
 
-        user.setPasswordHash(null);
-        refreshTokenService.revokeAllFor(user.getId());
+        if (!user.isEmailVerified()) {
+            user.setPasswordHash(null);
+            user.setEmailVerifiedAt(Instant.now());
+            refreshTokenService.revokeAllFor(user.getId());
+        }
+
         saveGoogleIdentity(user, googleSubject);
         return user;
     }
@@ -115,6 +122,7 @@ public class AuthenticationService {
                 .firstName(googleAccount.firstName() != null ? googleAccount.firstName() : email.substring(0, email.indexOf('@')))
                 .lastName(googleAccount.lastName() != null ? googleAccount.lastName() : "")
                 .roles(EnumSet.of(Role.USER))
+                .emailVerifiedAt(Instant.now())
                 .build();
 
         userRepository.save(user);

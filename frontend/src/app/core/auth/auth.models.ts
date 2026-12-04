@@ -22,4 +22,5 @@ export interface UserResponse {
   roles: Role[];
   phoneNumber: string | null;
   status: UserStatus;
+  emailVerified: boolean;
 }

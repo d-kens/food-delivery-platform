@@ -262,4 +262,15 @@
         </createIndex>
     </changeSet>
 
+    <changeSet id="010-add-email-verified-at-to-users" author="d-kens">
+        <addColumn tableName="users">
+            <column name="email_verified_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </addColumn>
+
+        <sql>
+            UPDATE users SET email_verified_at = now()
+            WHERE id IN (SELECT user_id FROM user_external_identities)
+        </sql>
+    </changeSet>
+
 </databaseChangeLog>

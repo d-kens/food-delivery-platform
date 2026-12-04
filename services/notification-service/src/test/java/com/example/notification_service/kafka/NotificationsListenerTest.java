@@ -42,7 +42,7 @@ class NotificationsListenerTest {
                  "payload":{"firstName":"Jane"},"extra":"ignored"}
                 """);
 
-        verify(sender).send(new Notification("e1", NotificationType.UPDATED_PASSWORD, "u1",
+        verify(sender).send(new Notification("e1", NotificationType.UPDATED_PASSWORD, "u1", null,
                 Map.of("firstName", "Jane")));
     }
 
@@ -53,7 +53,16 @@ class NotificationsListenerTest {
                 {"eventId":"e1","type":"%s","recipientId":"u1"}
                 """.formatted(type.name()));
 
-        verify(sender).send(new Notification("e1", type, "u1", Map.of()));
+        verify(sender).send(new Notification("e1", type, "u1", null, Map.of()));
+    }
+
+    @Test
+    void email_isRead() {
+        receive("""
+                {"eventId":"e1","type":"VERIFY_EMAIL","recipientId":"u1","email":"jane@example.com"}
+                """);
+
+        verify(sender).send(new Notification("e1", NotificationType.VERIFY_EMAIL, "u1", "jane@example.com", Map.of()));
     }
 
     @Test
@@ -62,7 +71,7 @@ class NotificationsListenerTest {
                 {"eventId":"e1","type":"UPDATED_PASSWORD","recipientId":"u1"}
                 """);
 
-        verify(sender).send(new Notification("e1", NotificationType.UPDATED_PASSWORD, "u1", Map.of()));
+        verify(sender).send(new Notification("e1", NotificationType.UPDATED_PASSWORD, "u1", null, Map.of()));
     }
 
     @Test

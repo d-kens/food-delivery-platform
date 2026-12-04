@@ -9,6 +9,7 @@ export function userResponse(overrides: Partial<UserResponse> = {}): UserRespons
     roles: ['USER'],
     phoneNumber: null,
     status: 'ACTIVE',
+    emailVerified: true,
     ...overrides,
   };
 }

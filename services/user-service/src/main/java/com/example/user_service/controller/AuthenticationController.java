@@ -1,11 +1,13 @@
 package com.example.user_service.controller;
 
 import com.example.user_service.dto.AuthRequestDto;
+import com.example.user_service.dto.ConfirmAccountActionRequestDto;
 import com.example.user_service.dto.UserResponseDto;
 import com.example.user_service.exception.InvalidRefreshTokenException;
 import com.example.user_service.dto.RegistrationRequestDto;
 import com.example.user_service.security.AuthCookieService;
 import com.example.user_service.service.AuthenticationService;
+import com.example.user_service.service.EmailVerificationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +29,7 @@ public class AuthenticationController {
 
     private final AuthenticationService authenticationService;
     private final AuthCookieService authCookieService;
+    private final EmailVerificationService emailVerificationService;
 
     @PostMapping("register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -70,6 +73,12 @@ public class AuthenticationController {
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, authCookieService.clearedCookies())
                 .build();
+    }
+
+    @PostMapping("verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody final ConfirmAccountActionRequestDto request) {
+        emailVerificationService.verify(request.token());
     }
 
     @ExceptionHandler(InvalidRefreshTokenException.class)

@@ -27,6 +27,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -47,6 +48,7 @@ class AuthenticationServiceTest {
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private OutboxService outboxService;
     @Mock private UserExternalIdentityRepository userExternalIdentityRepository;
+    @Mock private EmailVerificationService emailVerificationService;
 
     @InjectMocks private AuthenticationService authenticationService;
 
@@ -63,8 +65,7 @@ class AuthenticationServiceTest {
                 request.email(),
                 List.of("USER"),
                 null,
-                UserStatus.ACTIVE
-        );
+                UserStatus.ACTIVE, false);
 
         when(userRepository.existsByEmail(request.email())).thenReturn(false);
         when(passwordEncoder.encode(request.password())).thenReturn("encoded-password");
@@ -93,6 +94,18 @@ class AuthenticationServiceTest {
         assertThat(event.firstName()).isEqualTo(request.firstName());
         assertThat(event.lastName()).isEqualTo(request.lastName());
         assertThat(event.email()).isEqualTo(request.email());
+    }
+
+    @Test
+    void register_sendsVerificationEmail() {
+        var request = createRegistrationRequest();
+        var user = createUser(request);
+        when(userRepository.existsByEmail(request.email())).thenReturn(false);
+        when(userMapper.toUserEntity(request)).thenReturn(user);
+
+        authenticationService.register(request);
+
+        verify(emailVerificationService).sendVerification(user);
     }
 
     @Test
@@ -158,7 +171,7 @@ class AuthenticationServiceTest {
                 user.getLastName(),
                 user.getEmail(),
                 List.of("USER")
-        , null, UserStatus.ACTIVE);
+        , null, UserStatus.ACTIVE, false);
         when(userMapper.toUserResponse(user)).thenReturn(expectedResponse);
 
         var loginResult = authenticationService.login(request);
@@ -242,7 +255,7 @@ class AuthenticationServiceTest {
                 user.getLastName(),
                 user.getEmail(),
                 List.of("USER")
-        , null, UserStatus.ACTIVE);
+        , null, UserStatus.ACTIVE, false);
 
         when(refreshTokenService.validate("raw-token")).thenReturn(storedToken);
         when(jwtService.generateToken(user)).thenReturn("access-token");
@@ -366,10 +379,29 @@ class AuthenticationServiceTest {
         authenticationService.loginWithGoogle(createGoogleAccount(true));
 
         assertThat(user.getPasswordHash()).isNull();
+        assertThat(user.isEmailVerified()).isTrue();
         assertSavedGoogleIdentity(user);
         verify(refreshTokenService).revokeAllFor(user.getId());
         verify(refreshTokenService).createFor(user);
         verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void loginWithGoogle_whenEmailMatchesVerifiedAccount_linksItAndKeepsPassword() {
+        var user = createActiveUser("jane.doe@gmail.com");
+        var verifiedAt = Instant.parse("2026-01-01T00:00:00Z");
+        user.setEmailVerifiedAt(verifiedAt);
+        when(userExternalIdentityRepository.findByProviderAndSubject(AuthProvider.GOOGLE, "google-sub")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("jane.doe@gmail.com")).thenReturn(Optional.of(user));
+        when(userExternalIdentityRepository.existsByUserIdAndProvider(user.getId(), AuthProvider.GOOGLE)).thenReturn(false);
+
+        authenticationService.loginWithGoogle(createGoogleAccount(true));
+
+        assertThat(user.getPasswordHash()).isEqualTo("encoded-password");
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(verifiedAt);
+        assertSavedGoogleIdentity(user);
+        verify(refreshTokenService, never()).revokeAllFor(any());
+        verify(refreshTokenService).createFor(user);
     }
 
     @Test
@@ -403,6 +435,7 @@ class AuthenticationServiceTest {
         assertThat(saved.getLastName()).isEqualTo("Doe");
         assertThat(saved.getRoles()).containsExactly(Role.USER);
         assertThat(saved.getStatus()).isEqualTo(UserStatus.ACTIVE);
+        assertThat(saved.isEmailVerified()).isTrue();
         assertSavedGoogleIdentity(saved);
         verify(outboxService).saveUserEvent(any(UserEvent.class));
         verify(refreshTokenService).createFor(saved);

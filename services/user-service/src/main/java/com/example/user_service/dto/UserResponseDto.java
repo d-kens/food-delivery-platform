@@ -11,6 +11,7 @@ public record UserResponseDto(
         String email,
         List<String> roles,
         String phoneNumber,
-        UserStatus status
+        UserStatus status,
+        boolean emailVerified
 ) {
 }

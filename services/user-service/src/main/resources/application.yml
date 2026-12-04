@@ -57,9 +57,11 @@ security:
 
   account-action:
     ttl: ${ACCOUNT_ACTION_TTL:30m}
+    email-verification-ttl: ${EMAIL_VERIFICATION_TTL:24h}
     request-interval: ${ACCOUNT_ACTION_REQUEST_INTERVAL:1m}
     delete-confirm-url: ${ACCOUNT_DELETE_CONFIRM_URL:http://localhost:4200/account/delete/confirm}
     email-confirm-url: ${ACCOUNT_EMAIL_CONFIRM_URL:http://localhost:4200/account/email/confirm}
+    verify-email-url: ${VERIFY_EMAIL_URL:http://localhost:4200/verify-email}
 
   google:
     success-url: ${GOOGLE_SUCCESS_URL:http://localhost:4200/}

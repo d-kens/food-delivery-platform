@@ -73,6 +73,12 @@ public class UserController {
         userService.requestEmailChange(UUID.fromString(jwt.getSubject()), request.newEmail());
     }
 
+    @PostMapping("me/email/verification")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public void requestEmailVerification(@AuthenticationPrincipal final Jwt jwt) {
+        userService.requestEmailVerification(UUID.fromString(jwt.getSubject()));
+    }
+
     @PostMapping("me/email/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmEmailChange(@Valid @RequestBody final ConfirmAccountActionRequestDto request) {

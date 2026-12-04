@@ -12,7 +12,9 @@ import com.example.user_service.config.SecurityConfig;
 import com.example.user_service.security.GoogleLoginFailureHandler;
 import com.example.user_service.security.GoogleLoginSuccessHandler;
 import com.example.user_service.security.AuthCookieService;
+import com.example.user_service.exception.InvalidAccountActionTokenException;
 import com.example.user_service.service.AuthenticationService;
+import com.example.user_service.service.EmailVerificationService;
 import com.example.user_service.service.LoginResult;
 import com.example.user_service.service.RefreshResult;
 import jakarta.servlet.http.Cookie;
@@ -37,6 +39,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.hasItems;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,6 +56,7 @@ class AuthenticationControllerTest {
     private static final String REGISTER_URL = "/auth/register";
     private static final String REFRESH_TOKEN_URL = "/auth/refresh-token";
     private static final String LOGOUT_URL = "/auth/logout";
+    private static final String VERIFY_EMAIL_URL = "/auth/verify-email";
 
     private static final String VALID_LOGIN_REQUEST = """
             {
@@ -89,6 +93,9 @@ class AuthenticationControllerTest {
     @MockitoBean
     private AuthCookieService authCookieService;
 
+    @MockitoBean
+    private EmailVerificationService emailVerificationService;
+
     @BeforeEach
     void stubClearedCookies() {
         when(authCookieService.clearedCookies()).thenReturn(new String[] {
@@ -105,8 +112,7 @@ class AuthenticationControllerTest {
                 "jane.doe@gmail.com",
                 List.of("USER"),
                 null,
-                UserStatus.ACTIVE
-        ));
+                UserStatus.ACTIVE, false));
 
         mockMvc.perform(post(REGISTER_URL)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -179,7 +185,7 @@ class AuthenticationControllerTest {
                                 "Doe",
                                 "jane.doe@gmail.com",
                                 List.of("USER")
-                        , null, UserStatus.ACTIVE),
+                        , null, UserStatus.ACTIVE, false),
                         "access-token",
                         "refresh-token"
                 )
@@ -267,7 +273,7 @@ class AuthenticationControllerTest {
                 "Doe",
                 "jane.doe@gmail.com",
                 List.of("USER")
-        , null, UserStatus.ACTIVE);
+        , null, UserStatus.ACTIVE, false);
 
         when(authenticationService.refreshToken(refreshToken)).thenReturn(new RefreshResult(authResponse, "access-token"));
         when(authCookieService.accessTokenCookie("access-token")).thenReturn(
@@ -346,5 +352,36 @@ class AuthenticationControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(authenticationService).logout(null);
+    }
+
+    @Test
+    void verifyEmail_isPublic_andReturnsNoContent() throws Exception {
+        mockMvc.perform(post(VERIFY_EMAIL_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\": \"raw-token\"}"))
+                .andExpect(status().isNoContent());
+
+        verify(emailVerificationService).verify("raw-token");
+    }
+
+    @Test
+    void verifyEmail_returnsBadRequest_whenTokenInvalid() throws Exception {
+        doThrow(new InvalidAccountActionTokenException()).when(emailVerificationService).verify("bad-token");
+
+        mockMvc.perform(post(VERIFY_EMAIL_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\": \"bad-token\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("This link is invalid or has expired"));
+    }
+
+    @Test
+    void verifyEmail_returnsBadRequest_whenTokenMissing() throws Exception {
+        mockMvc.perform(post(VERIFY_EMAIL_URL)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verify(emailVerificationService, never()).verify(any());
     }
 }

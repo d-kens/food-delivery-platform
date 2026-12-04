@@ -18,9 +18,18 @@ class NotificationSenderTest {
     void send_triggersWorkflowForRecipient() {
         var payload = Map.<String, Object>of("firstName", "Jane");
 
-        sender.send(new Notification("e1", NotificationType.UPDATED_PASSWORD, "u1", payload));
+        sender.send(new Notification("e1", NotificationType.UPDATED_PASSWORD, "u1", null, payload));
 
-        verify(novuClient).trigger("UPDATED_PASSWORD", "u1", payload, "e1");
+        verify(novuClient).trigger("UPDATED_PASSWORD", "u1", null, payload, "e1");
         verifyNoMoreInteractions(novuClient);
+    }
+
+    @Test
+    void send_passesEmailOverride() {
+        var payload = Map.<String, Object>of("firstName", "Jane");
+
+        sender.send(new Notification("e1", NotificationType.VERIFY_EMAIL, "u1", "jane@example.com", payload));
+
+        verify(novuClient).trigger("VERIFY_EMAIL", "u1", "jane@example.com", payload, "e1");
     }
 }

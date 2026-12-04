@@ -17,12 +17,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 
@@ -64,6 +66,9 @@ class UserControllerIT extends AbstractIntegrationTest {
 
     @Autowired
     private JsonMapper jsonMapper;
+
+    @Autowired
+    private JwtDecoder jwtDecoder;
 
     private User admin;
     private User jane;
@@ -236,6 +241,75 @@ class UserControllerIT extends AbstractIntegrationTest {
         confirmEmailChange(token)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("This link is invalid or has expired"));
+    }
+
+    @Test
+    void register_sendsVerificationLink_andVerifyingMarksEmailVerified() throws Exception {
+        String email = "mary.jane@gmail.com";
+
+        mockMvc.perform(post("/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email": "%s", "password": "%s", "firstName": "Mary", "lastName": "Jane"}
+                                """.formatted(email, PASSWORD)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.emailVerified").value(false));
+
+        var user = userRepository.findByEmail(email).orElseThrow();
+        assertThat(jwtDecoder.decode(login(email)).getClaimAsBoolean("email_verified")).isFalse();
+        var notification = latestNotification("VERIFY_EMAIL");
+        assertThat(notification.get("recipientId").asString()).isEqualTo(user.getId().toString());
+        assertThat(notification.get("email").asString()).isEqualTo(email);
+        String token = verifyTokenFrom(notification);
+
+        verifyEmail(token).andExpect(status().isNoContent());
+
+        assertThat(userRepository.findById(user.getId()).orElseThrow().isEmailVerified()).isTrue();
+        String accessToken = login(email);
+        assertThat(jwtDecoder.decode(accessToken).getClaimAsBoolean("email_verified")).isTrue();
+        mockMvc.perform(get(USERS_URL + "/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailVerified").value(true));
+
+        verifyEmail(token)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("This link is invalid or has expired"));
+    }
+
+    @Test
+    void requestEmailVerification_sendsLinkThatVerifiesEmail() throws Exception {
+        String bearer = bearer(JANE_EMAIL);
+
+        mockMvc.perform(post(USERS_URL + "/me/email/verification").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isAccepted());
+        String token = verifyTokenFrom(latestNotification("VERIFY_EMAIL"));
+
+        verifyEmail(token).andExpect(status().isNoContent());
+
+        assertThat(userRepository.findById(jane.getId()).orElseThrow().isEmailVerified()).isTrue();
+    }
+
+    @Test
+    void confirmEmailChange_marksNewEmailUnverified_andSendsLinkToNewEmail() throws Exception {
+        jane.setEmailVerifiedAt(Instant.now());
+        userRepository.save(jane);
+        String newEmail = "janet@gmail.com";
+
+        mockMvc.perform(post(USERS_URL + "/me/email")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(JANE_EMAIL))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newEmail\": \"%s\"}".formatted(newEmail)))
+                .andExpect(status().isAccepted());
+        confirmEmailChange(tokenFrom(latestNotification("CONFIRM_EMAIL_CHANGE"), "http://localhost:4200/account/email/confirm?token="))
+                .andExpect(status().isNoContent());
+
+        assertThat(userRepository.findById(jane.getId()).orElseThrow().isEmailVerified()).isFalse();
+        var notification = latestNotification("VERIFY_EMAIL");
+        assertThat(notification.get("email").asString()).isEqualTo(newEmail);
+
+        verifyEmail(verifyTokenFrom(notification)).andExpect(status().isNoContent());
+
+        assertThat(userRepository.findById(jane.getId()).orElseThrow().isEmailVerified()).isTrue();
     }
 
     @Test
@@ -552,6 +626,18 @@ class UserControllerIT extends AbstractIntegrationTest {
         return mockMvc.perform(post(USERS_URL + "/me/email/confirm")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"token\": \"%s\"}".formatted(token)));
+    }
+
+    private ResultActions verifyEmail(String token) throws Exception {
+        return mockMvc.perform(post("/auth/verify-email")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\": \"%s\"}".formatted(token)));
+    }
+
+    private String verifyTokenFrom(JsonNode notification) {
+        var verifyUrl = notification.get("payload").get("verifyUrl").asString();
+        assertThat(verifyUrl).startsWith("http://localhost:4200/verify-email?token=");
+        return UriComponentsBuilder.fromUriString(verifyUrl).build().getQueryParams().getFirst("token");
     }
 
     private JsonNode latestNotification(String type) {

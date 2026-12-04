@@ -42,6 +42,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -67,16 +68,17 @@ class UserServiceTest {
     @Mock private OutboxService outboxService;
     @Mock private UserExternalIdentityRepository userExternalIdentityRepository;
     @Mock private AccountActionTokenService accountActionTokenService;
+    @Mock private EmailVerificationService emailVerificationService;
     @Spy private AccountActionProperties accountActionProperties = new AccountActionProperties(
-            Duration.ofMinutes(30), Duration.ofMinutes(1), "http://localhost:4200/account/delete/confirm",
-            "http://localhost:4200/account/email/confirm");
+            Duration.ofMinutes(30), Duration.ofHours(24), Duration.ofMinutes(1), "http://localhost:4200/account/delete/confirm",
+            "http://localhost:4200/account/email/confirm", "http://localhost:4200/verify-email");
 
     @InjectMocks private UserService userService;
 
     @Test
     void getCurrentUser_returnsMappedUser() {
         var user = user(UserStatus.ACTIVE);
-        var expected = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE);
+        var expected = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false);
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         when(userMapper.toUserResponse(user)).thenReturn(expected);
 
@@ -103,7 +105,7 @@ class UserServiceTest {
     @SuppressWarnings("unchecked")
     void getUsers_returnsMappedPageSortedNewestFirst() {
         var user = user(UserStatus.ACTIVE);
-        var dto = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE);
+        var dto = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false);
         var pageable = ArgumentCaptor.forClass(Pageable.class);
         when(userRepository.findAll(any(Specification.class), pageable.capture()))
                 .thenAnswer(inv -> new PageImpl<>(List.of(user), inv.getArgument(1), 41));
@@ -124,7 +126,7 @@ class UserServiceTest {
     @Test
     void getUserById_returnsMappedUser_evenWhenSuspended() {
         var user = user(UserStatus.SUSPENDED);
-        var expected = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE);
+        var expected = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("USER"), null, UserStatus.ACTIVE, false);
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         when(userMapper.toUserResponse(user)).thenReturn(expected);
 
@@ -306,6 +308,39 @@ class UserServiceTest {
     }
 
     @Test
+    void confirmEmailChange_marksNewEmailUnverifiedAndSendsVerification() {
+        var user = user(UserStatus.ACTIVE);
+        user.setEmailVerifiedAt(Instant.now());
+        when(accountActionTokenService.consume("raw-token", AccountActionPurpose.CHANGE_EMAIL))
+                .thenReturn(emailChangeToken(user, "janet@gmail.com"));
+
+        userService.confirmEmailChange("raw-token");
+
+        assertThat(user.isEmailVerified()).isFalse();
+        verify(emailVerificationService).sendVerification(user);
+    }
+
+    @Test
+    void requestEmailVerification_sendsVerificationToActiveUser() {
+        var user = user(UserStatus.ACTIVE);
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
+
+        userService.requestEmailVerification(USER_ID);
+
+        verify(emailVerificationService).sendVerification(user);
+    }
+
+    @Test
+    void requestEmailVerification_throws_whenUserIsSuspended() {
+        when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user(UserStatus.SUSPENDED)));
+
+        assertThatThrownBy(() -> userService.requestEmailVerification(USER_ID))
+                .isInstanceOf(UserSuspendedException.class);
+
+        verify(emailVerificationService, never()).sendVerification(any());
+    }
+
+    @Test
     void confirmEmailChange_throwsConflict_whenEmailWasTakenMeanwhile() {
         var user = user(UserStatus.ACTIVE);
         when(accountActionTokenService.consume("raw-token", AccountActionPurpose.CHANGE_EMAIL))
@@ -357,7 +392,7 @@ class UserServiceTest {
     void updateUserRoles_replacesRolesAndReturnsMappedUser() {
         var user = user(UserStatus.ACTIVE);
         user.getRoles().add(Role.RIDER);
-        var expected = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("ADMIN", "USER"), null, UserStatus.ACTIVE);
+        var expected = new UserResponseDto(USER_ID.toString(), "Jane", "Doe", "jane.doe@gmail.com", List.of("ADMIN", "USER"), null, UserStatus.ACTIVE, false);
         when(userRepository.findById(USER_ID)).thenReturn(Optional.of(user));
         when(userMapper.toUserResponse(user)).thenReturn(expected);
 
