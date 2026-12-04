@@ -1,6 +1,7 @@
 package com.example.notification_service.kafka;
 
-import co.novu.models.errors.APIException;
+import com.example.notification_service.novu.NovuRejectedException;
+import com.example.notification_service.novu.NovuRequestException;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -12,8 +13,8 @@ import org.springframework.kafka.listener.ListenerExecutionFailedException;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.util.backoff.BackOffExecution;
 import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.json.JsonMapper;
 
-import java.net.http.HttpResponse;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,7 +35,7 @@ class KafkaErrorHandlerConfigTest {
     void setUp() {
         template = mock(KafkaOperations.class);
         when(template.send(any(ProducerRecord.class))).thenReturn(CompletableFuture.completedFuture(null));
-        handler = new KafkaErrorHandlerConfig().kafkaErrorHandler(template);
+        handler = new KafkaErrorHandlerConfig().kafkaErrorHandler(template, JsonMapper.builder().build());
     }
 
     private boolean failOnce(Throwable cause) {
@@ -45,11 +46,6 @@ class KafkaErrorHandlerConfigTest {
         var record = new ConsumerRecord<Object, Object>(topic, 0, 0L, "u1", "{}");
         return handler.handleOne(new ListenerExecutionFailedException("listener failed", cause),
                 record, mock(Consumer.class), mock(MessageListenerContainer.class));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static APIException novu(int code) {
-        return new APIException("novu error", code, "{}".getBytes(), mock(HttpResponse.class), null);
     }
 
     @Test
@@ -71,9 +67,32 @@ class KafkaErrorHandlerConfigTest {
     }
 
     @Test
-    void novuErrors_areRetried() {
-        assertThat(failOnce(novu(400))).isFalse();
+    void retryableNovuErrors_areRetried() {
+        assertThat(failOnce(new NovuRequestException("Novu trigger X failed with status 503: down"))).isFalse();
         verify(template, never()).send(any(ProducerRecord.class));
+    }
+
+    @Test
+    void rejectedNovuRequests_areDeadLetteredWithoutRetry() {
+        assertThat(failOnce(new NovuRejectedException("Novu trigger X failed with status 400: bad payload"))).isTrue();
+        verify(template).send(argThat((ProducerRecord<Object, Object> r) -> r.topic().equals("notifications.DLT")));
+    }
+
+    @Test
+    void describe_includesTypeEventIdAndKey() {
+        var mapper = JsonMapper.builder().build();
+        var notification = new ConsumerRecord<Object, Object>("notifications", 1, 7L, "u1",
+                "{\"eventId\":\"e1\",\"type\":\"VERIFY_EMAIL\",\"recipientId\":\"u1\"}");
+        var userEvent = new ConsumerRecord<Object, Object>("user-events", 0, 3L, "u1",
+                "{\"eventId\":\"e2\",\"eventType\":\"UserCreated\"}");
+        var malformed = new ConsumerRecord<Object, Object>("notifications", 0, 0L, "u1", "not json");
+
+        assertThat(KafkaErrorHandlerConfig.describe(notification, mapper))
+                .isEqualTo("notifications-1@7 VERIFY_EMAIL eventId=e1 key=u1");
+        assertThat(KafkaErrorHandlerConfig.describe(userEvent, mapper))
+                .isEqualTo("user-events-0@3 UserCreated eventId=e2 key=u1");
+        assertThat(KafkaErrorHandlerConfig.describe(malformed, mapper))
+                .isEqualTo("notifications-0@0 key=u1");
     }
 
     @Test

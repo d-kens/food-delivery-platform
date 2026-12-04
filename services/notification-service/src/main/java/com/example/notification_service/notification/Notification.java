@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record Notification(String eventId, NotificationType type, String recipientId, Map<String, Object> payload) {
+public record Notification(String eventId, NotificationType type, String recipientId, String email, Map<String, Object> payload) {
 
     public Notification {
         if (eventId == null || eventId.isBlank()) {
