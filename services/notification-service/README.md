@@ -15,7 +15,7 @@ Invalid messages and requests Novu rejects (4xx except 408 and 429) go straight 
 
 ## User events
 
-Topic `user-events`, key: user ID. Published by the User Service.
+Topic `user-events`, key: user ID. Published by the Identity Service.
 
 ```json
 {

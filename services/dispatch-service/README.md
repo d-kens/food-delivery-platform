@@ -6,7 +6,7 @@ Owns the rider's working details (vehicle, availability, rating) and matches rid
 
 ## Responsibilities
 
-- Create a rider record (vehicle details) as `PENDING` when the User Service registers a rider; name and phone live in the User Service
+- Create a rider record (vehicle details) as `PENDING` when the Identity Service registers a rider; name and phone live in the Identity Service
 - Only let `ACTIVE` riders go online: approval and suspension arrive through `UserStatusChanged`
 - Track rider availability: `OFFLINE`, `AVAILABLE`, `BUSY`
 - When an order is accepted, ask Location for the nearest riders and keep only those that are `AVAILABLE` here (Location knows positions, Dispatch knows availability)

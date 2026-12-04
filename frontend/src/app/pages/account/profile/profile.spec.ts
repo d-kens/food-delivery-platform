@@ -72,7 +72,7 @@ describe('Profile', () => {
     await type('firstName', '  Janet ');
     await submit();
 
-    const request = http.expectOne('/api/user-service/users/me');
+    const request = http.expectOne('/api/identity-service/users/me');
     expect(request.request.body).toEqual({ firstName: 'Janet' });
     request.flush(userResponse({ firstName: 'Janet', phoneNumber: '+254707127309' }));
     await fixture.whenStable();
@@ -93,7 +93,7 @@ describe('Profile', () => {
     await type('phoneNumber', '+254700000001');
     await submit();
 
-    http.expectOne('/api/user-service/users/me').flush(
+    http.expectOne('/api/identity-service/users/me').flush(
       {
         title: 'Phone number already exists',
         detail: 'An account with this phone number already exists',

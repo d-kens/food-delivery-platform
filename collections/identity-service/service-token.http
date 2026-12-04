@@ -1,0 +1,6 @@
+### Get a service token (client credentials)
+POST {{baseUrl}}/auth/service-token
+Authorization: Basic dispatch-service paste-client-secret
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials&scope=users:read

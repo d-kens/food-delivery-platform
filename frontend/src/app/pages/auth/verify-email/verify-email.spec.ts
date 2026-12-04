@@ -41,7 +41,7 @@ describe('VerifyEmail', () => {
   };
 
   const respond = async (body: object | null, status: number, statusText: string) => {
-    http.expectOne('/api/user-service/auth/verify-email').flush(body, { status, statusText });
+    http.expectOne('/api/identity-service/auth/verify-email').flush(body, { status, statusText });
     await harness.fixture.whenStable();
   };
 
@@ -50,14 +50,14 @@ describe('VerifyEmail', () => {
 
     expect(TestBed.inject(Location).path()).toBe('/verify-email');
     expect(page().querySelector('h1')?.textContent).toContain('Verify your email');
-    http.expectNone('/api/user-service/auth/verify-email');
+    http.expectNone('/api/identity-service/auth/verify-email');
   });
 
   it('should send the token when the user confirms', async () => {
     await open('/verify-email?token=raw-token');
     await clickVerify();
 
-    expect(http.expectOne('/api/user-service/auth/verify-email').request.body).toEqual({
+    expect(http.expectOne('/api/identity-service/auth/verify-email').request.body).toEqual({
       token: 'raw-token',
     });
   });
@@ -78,7 +78,7 @@ describe('VerifyEmail', () => {
     await clickVerify();
     await respond(null, 204, 'No Content');
     http
-      .expectOne('/api/user-service/auth/refresh-token')
+      .expectOne('/api/identity-service/auth/refresh-token')
       .flush(userResponse({ emailVerified: true }));
     await harness.fixture.whenStable();
 

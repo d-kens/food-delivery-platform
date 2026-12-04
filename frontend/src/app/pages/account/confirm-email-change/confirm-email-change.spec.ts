@@ -39,7 +39,9 @@ describe('ConfirmEmailChange', () => {
   };
 
   const respond = async (body: object | null, status: number, statusText: string) => {
-    http.expectOne('/api/user-service/users/me/email/confirm').flush(body, { status, statusText });
+    http
+      .expectOne('/api/identity-service/users/me/email/confirm')
+      .flush(body, { status, statusText });
     await harness.fixture.whenStable();
   };
 
@@ -48,14 +50,14 @@ describe('ConfirmEmailChange', () => {
 
     expect(TestBed.inject(Location).path()).toBe('/account/email/confirm');
     expect(page().textContent).toContain('Confirm your new email');
-    http.expectNone('/api/user-service/users/me/email/confirm');
+    http.expectNone('/api/identity-service/users/me/email/confirm');
   });
 
   it('should send the token when the user confirms', async () => {
     await open('/account/email/confirm?token=raw-token');
     await clickConfirm();
 
-    expect(http.expectOne('/api/user-service/users/me/email/confirm').request.body).toEqual({
+    expect(http.expectOne('/api/identity-service/users/me/email/confirm').request.body).toEqual({
       token: 'raw-token',
     });
   });

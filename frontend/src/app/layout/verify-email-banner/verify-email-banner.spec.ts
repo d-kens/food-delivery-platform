@@ -54,7 +54,7 @@ describe('VerifyEmailBanner', () => {
 
     fixture.nativeElement.querySelector('button').click();
     http
-      .expectOne('/api/user-service/users/me/email/verification')
+      .expectOne('/api/identity-service/users/me/email/verification')
       .flush(null, { status: 202, statusText: 'Accepted' });
     await fixture.whenStable();
 
@@ -71,7 +71,7 @@ describe('VerifyEmailBanner', () => {
 
     fixture.nativeElement.querySelector('button').click();
     http
-      .expectOne('/api/user-service/users/me/email/verification')
+      .expectOne('/api/identity-service/users/me/email/verification')
       .flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
 

@@ -17,8 +17,8 @@ import { LoginRequest, RegisterRequest, UserResponse } from './auth.models';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private readonly authUrl = `${environment.apiUrl}/user-service/auth`;
-  private readonly usersUrl = `${environment.apiUrl}/user-service/users`;
+  private readonly authUrl = `${environment.apiUrl}/identity-service/auth`;
+  private readonly usersUrl = `${environment.apiUrl}/identity-service/users`;
 
   private readonly currentUser = signal<UserResponse | null>(null);
   private refreshInFlight: Observable<UserResponse> | null = null;

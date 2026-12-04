@@ -24,7 +24,7 @@ Owns restaurants, their members, menus, prices, opening hours and ratings. Answe
 
 ## Restaurant creation and ownership
 
-1. A person signs up for a normal account in the User Service.
+1. A person signs up for a normal account in the Identity Service.
 2. They call `POST /api/restaurants` with the restaurant details.
 3. The restaurant is created as `PENDING`, and the caller is added to `restaurant_members` as `OWNER`.
 4. An admin reviews it and sets it to `ACTIVE`. Only then does it appear in search and accept orders.
