@@ -2,8 +2,8 @@ spring:
   application:
     name: identity-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/users}
-    username: ${DB_USERNAME:app-user-service}
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/identity}
+    username: ${DB_USERNAME:app-identity-service}
     password: ${DB_PASSWORD:secret}
   liquibase:
     change-log: classpath:db/changelog.xml
