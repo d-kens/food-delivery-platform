@@ -10,5 +10,29 @@
         already been applied; add a new one instead.
     -->
 
+    <changeSet id="001-create-restaurant-table" author="d-kens">
+        <createTable tableName="restaurants">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false" />
+            </column>
+            <column name="name" type="VARCHAR(150)">
+                <constraints nullable="false" />
+            </column>
+            <column name="description" type="TEXT" />
+            <column name="logo_url" type="TEXT" />
+            <column name="cover_image_url" type="TEXT" />
+            <column name="email" type="VARCHAR(255)" />
+            <column name="phone_number" type="VARCHAR(20)" />
+            <column name="status" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
 
 </databaseChangeLog>
